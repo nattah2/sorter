@@ -1,0 +1,43 @@
+#+title: Organization
+
+
+* Images
+** Memes
+*** Fandom
+** Infographics
+** Art
+*** Art Tutorial
+*** Reference Image
+**** Landscape
+**** Character
+* Documents
+** Books
+** Obligations
+*** Work
+**** Resume
+*** School
+** Personal
+*** Org-Mode
+* Videos
+** YouTube
+** Movies
+** Television 
+* Music
+** Albums
+* Projects 
+** Music
+** Writing
+** Art
+** Programming
+* Software
+** Games
+*** BIOS
+*** PS2
+*** GSC
+** ISOs
+** Applications
+
+
+
+**** Honkai: Star Rail
+**** Fate/Grand Order
