@@ -1,0 +1,154 @@
+#+title: Roadmap
+
+#+title: Sorter Project Roadmap
+#+author: You
+
+#+TITLE: Sorter: File Classification Tool Design
+#+OPTIONS: toc:2
+
+* Overview
+*Sorter* is a file moving and classification tool with a GUI frontend. It allows fast keyboard-driven sorting of files into folders, supports tagging and tag export, detects duplicates, and maintains full undo/redo history. All operations are persisted in a database.
+* Primary Layers
+- GUI layer: User interaction, rendering, keybindings.
+- Core layer: File indexing, hashing, duplicate detection, orchestration.
+- Operation layer: Atomic filesystem actions.
+- History layer: Database-backed undo/redo stack.
+* High-level Goals
+[ ] Never block the GUI thread.
+[ ] Never mutate filesystem state outside operation objects.
+[ ] Persist all state-changing actions in the database.
+[ ] Make duplicate detection incremental and lazy.
+[ ] Keep hashing decoupled from file scanning.
+* System Architecture
+The architecture is layered and strictly directional:
+#+begin_quote
+GUI → Core → Operation → Filesystem
+Core ↔ History (database)
+#+end_quote
+
+Hashing runs inside Core via a background service. The database persists:
+
+File metadata
+
+Hashes (when computed)
+
+Operations
+
+Undo/redo stack position
+
+Tags
+
+Module Definitions
+
+* ~typedef.py~
+:PROPERTIES:
+:SOURCE: [[file:../src/sorter/typedef.py][src/sorter/typedef.py]]
+:END:
+This module defines pure data structures and type definitions. No logic.
+
+** Responsibilities
+
+    Define =FileEntry=
+
+    Define Tag structures
+
+    Define DB row representations
+
+    Define lightweight DTOs between GUI and core
+
+** Expected structures
+#+begin_src python
+@dataclass
+class FileEntry:
+path: Path
+file_hash: Optional[str]
+mime_type: Optional[str]
+size: int
+mtime: datetime
+#+end_src
+* operation.py
+:PROPERTIES:
+:SOURCE: [[file:../src/sorter/operation.py][src/sorter/operation.py]]
+:END:
+Defines atomic filesystem actions. Every mutation of the filesystem must be represented as an =Operation= object.
+** Responsibilities
+Move/Rename/Delete/Restore files.
+Apply tags (if affecting filesystem layout).
+** Implementation Details
+#+begin_src python
+class Operation:
+def execute(self) -> None: ...
+def undo(self) -> None: ...
+def serialize(self) -> dict: ...
+#+end_src
+
+* history.py
+:PROPERTIES:
+:SOURCE: [[file:../src/sorter/history.py][src/sorter/history.py]]
+:END:
+Database-backed undo/redo manager. History never directly touches the GUI; it calls =Operation.execute()= and =Operation.undo()=.
+
+* core.py
+:PROPERTIES:
+:SOURCE: [[file:../src/sorter/core.py][src/sorter/core.py]]
+:END:
+The orchestration layer and "brain" of the application.
+
+** File Index
+In-memory map: ~path → FileEntry~. Metadata loads immediately via ~stat()~; hashes load lazily.
+
+** Hash Service
+Background thread or small =ThreadPoolExecutor=.
+
+    Queues: background_queue, priority_queue.
+
+    Policy: Read in chunks, avoid parallel disk thrashing, never block GUI.
+
+** Duplicate Detection
+
+    Group by size.
+
+    Group by partial hash (first N KB).
+
+    Full hash only if necessary.
+
+* gui.py
+:PROPERTIES:
+:SOURCE: [[file:../src/sorter/gui.py][src/sorter/gui.py]]
+:END:
+User interface layer. GUI should subscribe to core state updates.
+
+    Constraint: Never directly access filesystem or compute hashes.
+
+    Data & Strategy
+
+* Database Design (Conceptual)
+| Table | Columns |
+|-------+---------|
+| files | path (PK), size, mtime, mime_type, file_hash |
+| operations | id, type, payload, timestamp |
+| history_state | current_stack_index |
+| tags | tag_id, name |
+| file_tags | path, tag_id |
+
+* Testing Strategy
+
+    operation.py: Pure filesystem logic (use Mocks).
+
+    history.py: Stack correctness and persistence.
+
+    core.py: Duplicate grouping logic.
+
+    hashing: Interruption behavior.
+
+* Development Order
+
+    [ ] =typedef.py=
+
+    [ ] =operation.py=
+
+    [ ] =history.py= (In-memory → DB)
+
+    [ ] =core.py= (Basic orchestration)
+
+    [ ] Background hash service

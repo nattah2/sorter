@@ -1,36 +1,21 @@
 #!/usr/bin/env python3
 
-###############################################################################
-# README: https://www.pythonguis.com/tutorials/pyqt6-creating-your-first-window/
-###############################################################################
 
-
-# Your application won't reach here until you exit and the event
-# loop has stopped.
 import sys
 import os
 from pathlib import Path
-from PyQt6.QtGui import QPixmap
+from PyQt6 import QtCore
+from PyQt6.QtGui import QPixmap, QFont, QPalette, QColor
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QMainWindow, QApplication, QLabel, 
                              QVBoxLayout, QWidget, QPushButton, 
                              QFileDialog, QHBoxLayout, QScrollArea,
-                             QGridLayout, QStackedWidget)
-
-class ThumbnailLabel(QLabel):
-    """Clickable thumbnail label"""
-    def __init__(self, filepath, index, parent_window):
-        super().__init__()
-        self.filepath = filepath
-        self.index = index
-        self.parent_window = parent_window
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setStyleSheet("border: 2px solid #ccc; padding: 5px;")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-    
-    def mousePressEvent(self, event):
-        """Handle click on thumbnail"""
-        self.parent_window.select_image_from_gallery(self.index)
+                             QGridLayout, QStackedWidget, QSizePolicy, QToolBar, QMenu)
+from PyQt6.QtMultimedia import QSoundEffect
+# import pathlib
+from typing import List
+import sorter.style
+import sorter.core
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -38,278 +23,174 @@ class MainWindow(QMainWindow):
         self.title = "Image Viewer"
         self.setWindowTitle(self.title)
         self.setGeometry(100, 100, 900, 700)
-        
-        # State variables
-        self.current_directory = None
-        self.image_files = []
-        self.current_index = 0
-        
-        # Central widget with stacked layout (to switch between viewer and gallery)
-        central_widget = QWidget()
-        main_layout = QVBoxLayout()
-        
-        # Stacked widget to switch between views
-        self.stacked_widget = QStackedWidget()
-        
-        # === IMAGE VIEWER (Page 0) ===
-        viewer_widget = QWidget()
-        viewer_layout = QVBoxLayout()
-        
-        # Image label with scaling
-        self.image_label = QLabel("No image loaded")
-        self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.image_label.setMinimumSize(400, 400)
-        self.image_label.setScaledContents(False)
-        
-        # Filename label
-        self.name_label = QLabel("No file selected")
-        self.name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        
-        viewer_layout.addWidget(self.image_label, stretch=1)
-        viewer_layout.addWidget(self.name_label)
-        viewer_widget.setLayout(viewer_layout)
-        
-        # === GALLERY VIEW (Page 1) ===
-        gallery_widget = QWidget()
-        gallery_main_layout = QVBoxLayout()
-        
-        # Scroll area for thumbnails
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        
-        self.gallery_container = QWidget()
-        self.gallery_layout = QGridLayout()
-        self.gallery_layout.setSpacing(10)
-        self.gallery_container.setLayout(self.gallery_layout)
-        
-        scroll_area.setWidget(self.gallery_container)
-        gallery_main_layout.addWidget(scroll_area)
-        gallery_widget.setLayout(gallery_main_layout)
-        
-        # Add both views to stacked widget
-        self.stacked_widget.addWidget(viewer_widget)
-        self.stacked_widget.addWidget(gallery_widget)
-        
-        # Navigation buttons
-        nav_layout = QHBoxLayout()
-        self.prev_btn = QPushButton("← Previous")
-        self.prev_btn.clicked.connect(self.previous_image)
-        self.prev_btn.setEnabled(False)
-        
-        self.load_btn = QPushButton("Load Image")
-        self.load_btn.clicked.connect(self.load_image)
-        
-        self.gallery_btn = QPushButton("Gallery View")
-        self.gallery_btn.clicked.connect(self.toggle_gallery)
-        self.gallery_btn.setEnabled(False)
-        
-        self.next_btn = QPushButton("Next →")
-        self.next_btn.clicked.connect(self.next_image)
-        self.next_btn.setEnabled(False)
-        
-        nav_layout.addWidget(self.prev_btn)
-        nav_layout.addWidget(self.load_btn)
-        nav_layout.addWidget(self.gallery_btn)
-        nav_layout.addWidget(self.next_btn)
-        
-        # Add widgets to main layout
-        main_layout.addWidget(self.stacked_widget, stretch=1)
-        main_layout.addLayout(nav_layout)
-        
-        central_widget.setLayout(main_layout)
-        self.setCentralWidget(central_widget)
-    
-    def is_subdirectory_or_parent(self, new_dir, current_dir):
-        """Check if new_dir is a parent or child of current_dir"""
-        if current_dir is None:
-            return False
-        
-        new_path = Path(new_dir).resolve()
-        current_path = Path(current_dir).resolve()
-        
-        # Check if new_dir is a parent of current_dir
-        try:
-            current_path.relative_to(new_path)
-            return True
-        except ValueError:
-            pass
-        
-        # Check if new_dir is a child of current_dir
-        try:
-            new_path.relative_to(current_path)
-            return True
-        except ValueError:
-            pass
-        
-        return False
-    
-    def collect_images_from_directory(self, directory):
-        """Collect all image files from directory and subdirectories"""
-        image_extensions = {'.png', '.jpg', '.jpeg', '.bmp', '.gif', '.svg'}
-        images = []
-        
-        for root, dirs, files in os.walk(directory):
-            for file in files:
-                if Path(file).suffix.lower() in image_extensions:
-                    images.append(os.path.join(root, file))
-        
-        return sorted(images)
-    
-    def load_image(self):
-        """Open file dialog to select an image"""
-        filename, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Image",
-            self.current_directory or "",
-            "Image Files (*.png *.jpg *.jpeg *.bmp *.gif *.svg)"
+
+        main_widget = QWidget()
+        parent_layout = QVBoxLayout()
+
+        load_file = QPushButton("Load file")
+        button2 = QPushButton("Reset")
+        prev_file = QPushButton("Previous File")
+        next_file = QPushButton("Next File")
+        load_file.clicked.connect(self.open_file_diaog)
+        prev_file.clicked.connect(self.navigate_back)
+        next_file.clicked.connect(self.navigate_forward)
+
+        self.image = QLabel(self)
+        self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.image.setScaledContents(False)          # we'll scale manually
+        self.image.setMinimumSize(320, 320)
+        # self.image.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        # self.image.setBackgroundRole(QPalette.base())  # helps see bounds in dark mode
+        self.image.setMinimumSize(400, 400)  # Minimum size
+        self.image.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding
         )
-        if filename:
-            selected_dir = os.path.dirname(filename)
-            
-            # Check if we need to collect images from new directory
-            if not self.is_subdirectory_or_parent(selected_dir, self.current_directory):
-                self.current_directory = selected_dir
-                self.image_files = self.collect_images_from_directory(selected_dir)
-                self.current_index = self.image_files.index(filename) if filename in self.image_files else 0
-                self.build_gallery()
-            else:
-                # Just update the index if we're in the same directory tree
-                if filename in self.image_files:
-                    self.current_index = self.image_files.index(filename)
-            
-            # Switch to viewer mode and display
-            self.stacked_widget.setCurrentIndex(0)
-            self.gallery_btn.setText("Gallery View")
-            self.display_current_image()
-            self.update_navigation_buttons()
-    
-    def build_gallery(self):
-        """Build thumbnail gallery from collected images"""
-        # Clear existing thumbnails
-        while self.gallery_layout.count():
-            item = self.gallery_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+        self.load_image(Path("cat.jpg"))
+        self.name_label = QLabel("This is a cat")
+
+        self.side_panel_layout = QVBoxLayout()
+        # self.side_panel_layout.addWidget(button)
+        self.side_panel_layout.addWidget(button2)
+
+        top_panel_layout = QHBoxLayout()
+        top_panel_layout.addLayout(self.side_panel_layout)
+        top_panel_layout.addWidget(self.image, stretch=3)
+
+
+        bottom_panel_layout = QHBoxLayout()
+        bottom_panel_layout.addWidget(prev_file)
+        bottom_panel_layout.addWidget(load_file)
+        bottom_panel_layout.addWidget(next_file)
+        parent_layout.addLayout(top_panel_layout)
+        parent_layout.addLayout(bottom_panel_layout)
+
+        main_widget.setLayout(parent_layout)
+        self.setCentralWidget(main_widget)
+
+        self._set_defaults()
+        # self.style_myself()
+
+    def _set_defaults(self):
+        self.working_filelist = []
+        self.move_directories = ["Test1", "Test2"]
+        # self.selected_files = None
+        self.refresh_move_directories()
+        self.file_index = 0
+
+        toolbar = QToolBar("My main toolbar")
+        menuBar = self.menuBar() 
+
+        # Add menus to the menu bar
+        self.fileMenu = menuBar.addMenu("&Add Folder") # Ampersand adds a keyboard shortcut (Alt+F)
+        self.editMenu = menuBar.addMenu("&Delete Folder")
+        # self.helpMenu = menuBar.addMenu("&Help")
+
+    # TODO MOVE THIS OUT 
+    def filter_by_extensions(self, FileList : List[Path], ExtensionList: List[str]):
+        """
+        Filters by extension... naturally.
+        """
+        return list(filter(lambda myFile: myFile.suffix in ExtensionList, FileList))
         
-        # Create thumbnails in grid (4 columns)
-        columns = 4
-        for i, filepath in enumerate(self.image_files):
-            row = i // columns
-            col = i % columns
-            
-            # Create container for thumbnail and label
-            thumb_container = QWidget()
-            thumb_layout = QVBoxLayout()
-            thumb_layout.setContentsMargins(0, 0, 0, 0)
-            
-            # Create thumbnail
-            thumbnail = ThumbnailLabel(filepath, i, self)
-            pixmap = QPixmap(filepath)
-            if not pixmap.isNull():
-                scaled = pixmap.scaled(200, 200, 
-                                      Qt.AspectRatioMode.KeepAspectRatio,
-                                      Qt.TransformationMode.SmoothTransformation)
-                thumbnail.setPixmap(scaled)
-                thumbnail.setFixedSize(210, 210)
-            else:
-                thumbnail.setText("Error")
-                thumbnail.setFixedSize(210, 210)
-            
-            # Add filename below thumbnail
-            name_label = QLabel(os.path.basename(filepath))
-            name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            name_label.setWordWrap(True)
-            name_label.setMaximumWidth(210)
-            
-            thumb_layout.addWidget(thumbnail)
-            thumb_layout.addWidget(name_label)
-            thumb_container.setLayout(thumb_layout)
-            
-            self.gallery_layout.addWidget(thumb_container, row, col)
-    
-    def toggle_gallery(self):
-        """Switch between gallery and viewer mode"""
-        if self.stacked_widget.currentIndex() == 0:
-            # Switch to gallery
-            self.stacked_widget.setCurrentIndex(1)
-            self.gallery_btn.setText("Image View")
-            self.prev_btn.setEnabled(False)
-            self.next_btn.setEnabled(False)
-        else:
-            # Switch to viewer
-            self.stacked_widget.setCurrentIndex(0)
-            self.gallery_btn.setText("Gallery View")
-            self.update_navigation_buttons()
-    
-    def select_image_from_gallery(self, index):
-        """Select an image from the gallery and switch to viewer"""
-        self.current_index = index
-        self.stacked_widget.setCurrentIndex(0)
-        self.gallery_btn.setText("Gallery View")
-        self.display_current_image()
-        self.update_navigation_buttons()
-    
-    def display_current_image(self):
-        """Display the current image based on current_index"""
-        if not self.image_files or self.current_index >= len(self.image_files):
-            self.image_label.setText("No image available")
-            self.name_label.setText("Error")
-            return
-        
-        filepath = self.image_files[self.current_index]
-        pixmap = QPixmap(filepath)
-        
-        if pixmap.isNull():
-            self.image_label.setText("Failed to load image")
-            self.name_label.setText("Error")
-            return
-        
-        # Scale pixmap to fit label while maintaining aspect ratio
-        scaled_pixmap = pixmap.scaled(
-            self.image_label.size(),
+    def open_file_diaog(self):
+        FileDialog = QFileDialog(self)
+        FileDialog.setWindowTitle("Open File")
+        FileDialog.setFileMode(QFileDialog.FileMode.ExistingFile)
+        FileDialog.setViewMode(QFileDialog.ViewMode.Detail)
+
+        if FileDialog.exec():
+            self.selected_files = FileDialog.selectedFiles()
+            print("Selected File:", self.selected_files[0])
+            self.working_filelist = list(sorter.core.enumerateDirectory(Path(self.selected_files[0]).parent)) # TODO FIX THIS
+            # filtered_list = list(filter(lambda x: 2 == 0, self.working_filelist))
+            self.load_image(Path(self.selected_files[0]))
+            for n in self.working_filelist:
+                print(n)
+
+    def on_click(self):
+        print("Button clicked!")
+        self.name_label.setText("I love women")
+
+    def set_directory(self, folder: Path):
+        pass
+
+    def load_image(self, image: Path):
+        if not image.exists():
+            return False
+        self.main_display_image = QPixmap(str(image))
+        self.image.setPixmap(self.main_display_image)
+        # self.image.setScaledContents(True) #
+        self.image.setScaledContents(False)
+        self.image.setPixmap(self.main_display_image.scaled(
+            self.image.size(),
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation
-        )
-        
-        self.image_label.setPixmap(scaled_pixmap)
-        self.name_label.setText(f"{os.path.basename(filepath)} ({self.current_index + 1}/{len(self.image_files)})")
-    
-    def previous_image(self):
-        """Go to previous image (with looping)"""
-        if not self.image_files:
+        ))
+        self.main_display_image.scaled(192, 192)
+        self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        return True #???
+
+    def navigate_back(self):
+        self.navigate(-1)
+
+    def navigate_forward(self):
+        self.navigate(+1)
+
+    def navigate(self, index_delta: int):
+        if self.working_filelist == None or len(self.working_filelist) == 0:
+            QApplication.beep()
             return
-        
-        self.current_index = (self.current_index - 1) % len(self.image_files)
-        self.display_current_image()
-    
-    def next_image(self):
-        """Go to next image (with looping)"""
-        if not self.image_files:
-            return
-        
-        self.current_index = (self.current_index + 1) % len(self.image_files)
-        self.display_current_image()
-    
-    def update_navigation_buttons(self):
-        """Enable/disable navigation buttons based on available images"""
-        has_images = len(self.image_files) > 0
-        self.prev_btn.setEnabled(has_images)
-        self.next_btn.setEnabled(has_images)
-        self.gallery_btn.setEnabled(has_images)
-    
-    def resizeEvent(self, event):
-        """Re-scale image when window is resized"""
-        super().resizeEvent(event)
-        if self.stacked_widget.currentIndex() == 0:  # Only in viewer mode
-            if self.image_files and self.current_index < len(self.image_files):
-                self.display_current_image()
+
+        MAX_ATTEMPTS = 100  # Absolute safety limit
+        attempts = 0
+
+        self.file_index = (self.file_index + index_delta) % len(self.working_filelist)
+
+        while not self.load_image(self.working_filelist[self.file_index]):
+            self.file_index = (self.file_index + 1) % len(self.working_filelist)
+            attempts += 1
+            if attempts >= len(self.working_filelist) or attempts >= MAX_ATTEMPTS:
+                print("ERROR: Could not load any valid images")
+                return
+
+    def refresh_move_directories(self):
+        for n in self.move_directories:
+            self.side_panel_layout.addWidget(QPushButton(n))
+        # self.side_panel_layout.addStretch()  # Push buttons to top, add spacing below
+            
+    def add_directory(self, new_dir: str):
+        self.move_directories.append(new_dir)
+
+    def style_myself(self):
+        sorter.style.load_custom_font("texgyreschola-regular.otf")
+        self.setFont(QFont("TeX Gyre Schola", 12))
+        self.setStyleSheet("""
+            QPushButton {
+                font-size: 14px;
+                padding: 10px 20px;
+                border-radius: 25px;
+                background-color: #4CAF50;
+                color: red;
+            }
+            QPushButton:hover {
+                background-color: #45a049;
+            }
+        """)
 
 def SpawnWindow():
     app = QApplication(sys.argv)
-    w = MainWindow()
-    w.show()
+    # app.setFont(QFont("TeX Gyre Schola", 12)) # HEY FIX THIS!
+    window = MainWindow()
+    window.show()
     sys.exit(app.exec())
 
 if __name__ == '__main__':
-    SpawnWindow()
+    # TODO This doesn't work. catch sigint, priority [#C]
+    try:
+        print("Press Ctrl+C to exit the loop.")
+        SpawnWindow()
+    except KeyboardInterrupt:
+        print("\nKeyboardInterrupt caught. Performing cleanup and exiting.")
+        sys.exit(0)
+    

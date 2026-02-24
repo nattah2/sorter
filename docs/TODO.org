@@ -1,0 +1,41 @@
+#+title: Todo
+
+#+TITLE: Sorter Project Roadmap
+#+STARTUP: overview
+
+* TODO Phase 1: Infrastructure & Safety
+** DONE Initialize Git Repository
+   CLOSED: [2024-05-22 Wed]
+   - [ ] Run `git init`
+   - [ ] Create `.gitignore` (ignore __pycache__, .db, and .elc files)
+** TODO Setup Emacs Environment
+   - [ ] Enable `lsp-mode` for Python
+   - [ ] Verify `projectile` recognizes the project root
+
+* TODO Phase 2: Refactoring core.py
+** TODO Decouple Data Models
+   - [ ] Move `FileEntry` and `HistoryEntry` to the top
+   - [ ] Fix `fromPathr` (ensure it handles missing files gracefully)
+** TODO Implement SQLite History
+   - [ ] Create `HistoryManager` class
+   - [ ] Replace `writeHistory` (text-based) with SQLite `INSERT`
+   - [ ] Implement `pop_last_action` for Undo functionality
+** TODO Clean up File Operations
+   - [ ] Fix the `move` function to accept a `log=True` flag
+   - [ ] Ensure `hashFile` handles large files without hanging the GUI
+
+* TODO Phase 3: Tagging System (Database)
+** TODO Design Schema
+   - [ ] Create `files` table (Key: hash)
+   - [ ] Create `tags` table
+   - [ ] Create `file_tags` join table
+** TODO Create Tagging API
+   - [ ] Function: `add_tag_to_file(file_hash, tag_name)`
+   - [ ] Function: `get_tags_for_file(file_hash)`
+
+* TODO Phase 4: GUI Integration
+** TODO Connect Backend to Frontend
+   - [ ] Ensure GUI doesn't "block" during long hash operations
+   - [ ] Map GUI shortcuts to the `move` function
+
+     
